@@ -1,0 +1,726 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>(二) 寻词搭配 - 互动练习</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Ma+Shan+Zheng&family=Noto+Sans+SC:wght@400;500;700&display=swap');
+        
+        body {
+            font-family: 'Noto Sans SC', sans-serif;
+            background-color: #f0fdf4;
+            background-image: url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='#dcfce7' fill-opacity='0.4'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
+        }
+
+        .title-font { font-family: 'Ma Shan Zheng', cursive; }
+        
+        ruby { ruby-align: center; }
+        rt { 
+            font-size: 0.6em; 
+            color: #6366f1; 
+            font-family: Arial, Helvetica, sans-serif;
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+        .show-pinyin rt { opacity: 1; }
+
+        .en-trans {
+            display: none;
+            color: #059669;
+            font-size: 0.9em;
+            margin-top: 0.25rem;
+            font-style: italic;
+        }
+        .show-english .en-trans { display: block; }
+
+        .grid-char {
+            transition: all 0.2s;
+            cursor: pointer;
+            user-select: none;
+        }
+        .grid-char:hover:not(.found) { transform: scale(1.1); background-color: #fef08a; }
+        .grid-char.selected { background-color: #fde047; color: #854d0e; border-color: #eab308; box-shadow: 0 0 10px rgba(250, 204, 21, 0.5); }
+        .grid-char.found { background-color: #86efac; color: #166534; border-color: #22c55e; cursor: default; }
+        
+        .blank-input {
+            width: 100px;
+            text-align: center;
+            border-bottom: 3px solid #6366f1;
+            background: transparent;
+            font-weight: bold;
+            color: #4f46e5;
+            transition: all 0.3s;
+        }
+        .blank-input:focus { outline: none; border-bottom-color: #f59e0b; background: rgba(255,255,255,0.8); }
+        .blank-input:disabled { border-bottom-color: #cbd5e1; color: #94a3b8; cursor: not-allowed; }
+        .blank-input.correct { border-bottom-color: #22c55e; color: #166534; background: #dcfce7; }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #f1f1f1; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb { background: #c7d2fe; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #818cf8; }
+
+        .modal-enter { animation: modalIn 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards; }
+        @keyframes modalIn {
+            0% { transform: scale(0.8) translateY(-50px); opacity: 0; }
+            100% { transform: scale(1) translateY(0); opacity: 1; }
+        }
+
+        .shake { animation: shake 0.5s; }
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-5px); }
+            75% { transform: translateX(5px); }
+        }
+    </style>
+</head>
+<body class="min-h-screen pb-20">
+
+    <!-- Navbar/Controls -->
+    <nav class="fixed top-0 w-full bg-white shadow-md z-40 p-3 flex flex-wrap justify-center gap-4 border-b-4 border-indigo-400">
+        <button onclick="togglePinyin()" class="bg-indigo-100 hover:bg-indigo-200 text-indigo-700 px-4 py-2 rounded-full font-bold shadow transition flex items-center gap-2">
+            <i class="fas fa-language"></i> Pinyin 拼音
+        </button>
+        <button onclick="toggleTranslate()" class="bg-emerald-100 hover:bg-emerald-200 text-emerald-700 px-4 py-2 rounded-full font-bold shadow transition flex items-center gap-2">
+            <i class="fas fa-globe"></i> Translate 翻译
+        </button>
+        <button onclick="openHint()" class="bg-amber-100 hover:bg-amber-200 text-amber-700 px-4 py-2 rounded-full font-bold shadow transition flex items-center gap-2">
+            <i class="fas fa-lightbulb text-amber-500"></i> Hint 提示
+        </button>
+    </nav>
+
+    <div class="max-w-4xl mx-auto mt-24 bg-white/90 backdrop-blur-sm rounded-3xl shadow-xl p-6 md:p-10 border-4 border-white">
+        
+        <header class="text-center mb-8">
+            <h1 class="text-4xl md:text-5xl font-bold text-indigo-600 title-font tracking-wider">(二) 寻词搭配</h1>
+            <p class="text-gray-600 mt-4 text-lg font-medium">
+                <ruby>圈<rt>quān</rt></ruby><ruby>出<rt>chū</rt></ruby><ruby>可<rt>kě</rt></ruby><ruby>以<rt>yǐ</rt></ruby><ruby>搭<rt>dā</rt></ruby><ruby>配<rt>pèi</rt></ruby><ruby>的<rt>de</rt></ruby><ruby>字<rt>zì</rt></ruby><ruby>组<rt>zǔ</rt></ruby><ruby>成<rt>chéng</rt></ruby><ruby>词<rt>cí</rt></ruby><ruby>语<rt>yǔ</rt></ruby>，
+                <ruby>再<rt>zài</rt></ruby><ruby>选<rt>xuǎn</rt></ruby><ruby>择<rt>zé</rt></ruby><ruby>适<rt>shì</rt></ruby><ruby>当<rt>dàng</rt></ruby><ruby>的<rt>de</rt></ruby><ruby>词<rt>cí</rt></ruby><ruby>语<rt>yǔ</rt></ruby><ruby>填<rt>tián</rt></ruby><ruby>写<rt>xiě</rt></ruby><ruby>在<rt>zài</rt></ruby><ruby>横<rt>héng</rt></ruby><ruby>线<rt>xiàn</rt></ruby><ruby>上<rt>shàng</rt></ruby>。
+            </p>
+            <p class="en-trans text-center">Circle the characters that can be paired to form words, then choose the appropriate words to fill in the blanks.</p>
+        </header>
+
+        <!-- Phase 1: Word Search -->
+        <section id="phase1" class="mb-12 bg-blue-50 rounded-2xl p-6 border-2 border-blue-200 relative overflow-hidden">
+            <div class="absolute top-0 right-0 bg-blue-500 text-white px-4 py-1 rounded-bl-2xl font-bold shadow">
+                第一步：圈词游戏
+            </div>
+            
+            <div class="flex flex-col md:flex-row gap-8 items-center justify-center mt-4">
+                <!-- Grid -->
+                <div class="bg-white p-4 rounded-xl shadow-inner border border-gray-200">
+                    <div id="charGrid" class="grid grid-cols-6 gap-2 text-2xl md:text-3xl font-bold text-gray-700">
+                        <!-- Grid generated by JS -->
+                    </div>
+                </div>
+
+                <!-- Controls & Found Words -->
+                <div class="flex flex-col items-center w-full md:w-1/3">
+                    <div class="bg-white p-4 rounded-xl shadow border-2 border-indigo-100 w-full text-center">
+                        <p class="text-sm text-gray-500 mb-2">已选择的字：</p>
+                        <div id="currentSelection" class="text-3xl font-bold text-indigo-600 min-h-[40px] tracking-widest mb-4"></div>
+                        <div class="flex gap-2 justify-center">
+                            <button onclick="clearSelection()" class="bg-gray-200 hover:bg-gray-300 text-gray-700 px-4 py-2 rounded-lg font-bold transition">清除</button>
+                            <button onclick="checkSelectedWord()" class="bg-indigo-500 hover:bg-indigo-600 text-white px-4 py-2 rounded-lg font-bold transition shadow-md">确认词语</button>
+                        </div>
+                    </div>
+
+                    <div class="mt-6 w-full">
+                        <p class="font-bold text-gray-700 mb-2 flex justify-between">
+                            <span>已找到的词语 (词库)：</span>
+                            <span id="foundCount" class="text-indigo-600">0/7</span>
+                        </p>
+                        <div id="foundWordsList" class="flex flex-wrap gap-2 min-h-[50px] p-3 bg-white rounded-lg shadow-inner">
+                            <!-- Found words go here -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div id="phase1Complete" class="hidden mt-6 text-center bg-green-100 text-green-800 p-4 rounded-xl font-bold text-xl animate-pulse border-2 border-green-400">
+                🎉 太棒了！你找到了所有词语，现在可以开始填空啦！ 👇
+            </div>
+        </section>
+
+        <!-- Phase 2: Fill in the Blanks -->
+        <section id="phase2" class="opacity-50 pointer-events-none transition-opacity duration-500">
+            <div class="flex items-center gap-3 mb-6">
+                <h2 class="text-2xl font-bold text-indigo-800">填空练习</h2>
+                <span class="bg-indigo-100 text-indigo-600 px-3 py-1 rounded-full text-sm font-bold border border-indigo-200">
+                    进度: <span id="qProgress">0</span>/7
+                </span>
+            </div>
+            
+            <div id="questionsContainer" class="space-y-6">
+                <!-- Questions generated by JS -->
+            </div>
+
+            <div class="mt-10 text-center">
+                <button id="submitBtn" onclick="finishExercise()" class="hidden bg-gradient-to-r from-emerald-400 to-teal-500 hover:from-emerald-500 hover:to-teal-600 text-white text-2xl font-bold py-4 px-12 rounded-full shadow-xl transform transition hover:scale-105">
+                    提交并查看报告 ✨
+                </button>
+            </div>
+        </section>
+    </div>
+
+    <!-- Modals -->
+    
+    <!-- Hint Modal -->
+    <div id="hintModal" class="fixed inset-0 bg-black/50 z-50 hidden flex items-center justify-center backdrop-blur-sm">
+        <div class="bg-white rounded-3xl w-11/12 max-w-2xl max-h-[80vh] overflow-y-auto shadow-2xl modal-enter border-4 border-amber-300">
+            <div class="sticky top-0 bg-amber-100 p-4 flex justify-between items-center border-b border-amber-200">
+                <h3 class="text-2xl font-bold text-amber-800 flex items-center gap-2"><i class="fas fa-lightbulb text-amber-500"></i> 词语提示库</h3>
+                <button onclick="closeHint()" class="text-amber-800 hover:text-red-500 text-2xl font-bold w-10 h-10 rounded-full hover:bg-white transition">&times;</button>
+            </div>
+            <div id="hintContent" class="p-6 grid gap-4">
+                <!-- Hint content generated by JS -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Feedback Modal -->
+    <div id="feedbackModal" class="fixed inset-0 bg-black/50 z-50 hidden flex items-center justify-center backdrop-blur-sm">
+        <div id="feedbackBox" class="bg-white rounded-3xl p-8 max-w-md w-11/12 text-center shadow-2xl modal-enter">
+            <div id="feedbackIcon" class="text-6xl mb-4"></div>
+            <h3 id="feedbackTitle" class="text-2xl font-bold mb-2"></h3>
+            <p id="feedbackMessage" class="text-gray-600 text-lg mb-6"></p>
+            <div id="feedbackDetails" class="bg-gray-50 p-4 rounded-xl mb-6 text-left hidden border border-gray-200"></div>
+            <button onclick="closeFeedback()" class="bg-indigo-500 hover:bg-indigo-600 text-white font-bold py-3 px-8 rounded-full shadow-lg transition w-full text-lg">
+                知道了 / 继续
+            </button>
+        </div>
+    </div>
+
+    <!-- Final Report Modal -->
+    <div id="reportModal" class="fixed inset-0 bg-black/70 z-50 hidden flex items-center justify-center backdrop-blur-md">
+        <div class="bg-white rounded-3xl w-11/12 max-w-3xl max-h-[90vh] overflow-y-auto shadow-2xl modal-enter p-8 border-4 border-indigo-400">
+            <div class="text-center mb-8">
+                <div class="text-7xl mb-4">🏆</div>
+                <h2 class="text-4xl font-bold text-indigo-600 title-font">练习完成！</h2>
+                <p class="text-xl mt-2 text-gray-600">你真是太棒了，继续保持！</p>
+            </div>
+            
+            <div class="grid grid-cols-2 gap-4 mb-8">
+                <div class="bg-blue-50 p-4 rounded-2xl text-center border border-blue-100">
+                    <p class="text-gray-500 font-bold mb-1">总得分</p>
+                    <p class="text-4xl font-black text-blue-600"><span id="finalScore"></span>/7</p>
+                </div>
+                <div class="bg-green-50 p-4 rounded-2xl text-center border border-green-100">
+                    <p class="text-gray-500 font-bold mb-1">答题用时</p>
+                    <p class="text-4xl font-black text-green-600" id="finalTime"></p>
+                </div>
+            </div>
+
+            <h3 class="text-xl font-bold text-gray-800 mb-4 border-b-2 border-gray-100 pb-2">词语复习区：</h3>
+            <div id="reviewContent" class="grid gap-3 mb-8 bg-gray-50 p-4 rounded-xl">
+                <!-- Review content -->
+            </div>
+
+            <div class="flex justify-center gap-4">
+                <button onclick="downloadReport()" class="bg-emerald-500 hover:bg-emerald-600 text-white font-bold py-3 px-6 rounded-full shadow-lg transition flex items-center gap-2 text-lg">
+                    <i class="fas fa-file-excel"></i> 下载Excel报告
+                </button>
+                <button onclick="location.reload()" class="bg-indigo-100 hover:bg-indigo-200 text-indigo-700 font-bold py-3 px-6 rounded-full shadow transition flex items-center gap-2 text-lg">
+                    <i class="fas fa-redo"></i> 重新练习
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Data Configuration
+        const vocabData = [
+            { word: "糟蹋", py: "zāo tà", en: "waste / ruin / spoil", ex_cn: "我们不应该糟蹋农民伯伯辛苦种出的粮食。", ex_py: "wǒ men bù yīng gāi zāo tà nóng mín bó bo xīn kǔ zhòng chū de liáng shi.", ex_en: "We should not waste the food that farmers worked hard to grow." },
+            { word: "窥视", py: "kuī shì", en: "peep / spy upon", ex_cn: "小猫躲在门后，悄悄地窥视着老鼠的动静。", ex_py: "xiǎo māo duǒ zài mén hòu, qiāo qiāo de kuī shì zhe lǎo shǔ de dòng jìng.", ex_en: "The kitten hid behind the door, quietly spying on the mouse's movements." },
+            { word: "狩猎", py: "shòu liè", en: "hunt / hunting", ex_cn: "古代的人们主要依靠狩猎来获取食物。", ex_py: "gǔ dài de rén men zhǔ yào yī kào shòu liè lái huò qǔ shí wù.", ex_en: "Ancient people relied mainly on hunting to obtain food." },
+            { word: "面目全非", py: "miàn mù quán fēi", en: "be changed beyond recognition", ex_cn: "几年不见，这座城市发展得很快，以前的样子已经面目全非了。", ex_py: "jǐ nián bú jiàn, zhè zuò chéng shì fā zhǎn de hěn kuài, yǐ qián de yàng zi yǐ jīng miàn mù quán fēi le.", ex_en: "Haven't seen it for a few years, the city has developed rapidly, its former appearance has changed beyond recognition." },
+            { word: "拼搏", py: "pīn bó", en: "struggle / wrestle / go all out", ex_cn: "只要努力拼搏，就一定能实现自己的梦想。", ex_py: "zhǐ yào nǔ lì pīn bó, jiù yí dìng néng shí xiàn zì jǐ de mèng xiǎng.", ex_en: "As long as you struggle hard, you will surely realize your dream." },
+            { word: "毁灭", py: "huǐ miè", en: "destroy / ruin / annihilate", ex_cn: "火灾瞬间毁灭了这片美丽的森林。", ex_py: "huǒ zāi shùn jiān huǐ miè le zhè piàn měi lì de sēn lín.", ex_en: "The fire destroyed this beautiful forest in an instant." },
+            { word: "罪魁祸首", py: "zuì kuí huò shǒu", en: "chief culprit / main cause of a disaster", ex_cn: "粗心大意是他这次考试失败的罪魁祸首。", ex_py: "cū xīn dà yì shì tā zhè cì kǎo shì shī bài de zuì kuí huò shǒu.", ex_en: "Carelessness was the chief culprit for his failure in this exam." }
+        ];
+
+        const gridLayout = [
+            ['面', '措', '狩', '音', '窥', '视'],
+            ['茂', '目', '猎', '察', '严', '袭'],
+            ['情', '风', '全', '节', '毁', '灭'],
+            ['拼', '搏', '奏', '非', '糟', '息'],
+            ['罪', '魁', '祸', '首', '减', '蹋']
+        ];
+
+        const targetWords = ["糟蹋", "窥视", "狩猎", "面目全非", "拼搏", "毁灭", "罪魁祸首"];
+
+        const sentences = [
+            {
+                id: 1,
+                pre_cn: ["妈", "妈", "要", "我", "们", "把", "碗", "里", "的", "米", "饭", "都", "吃", "完", "，", "不", "要"],
+                pre_py: ["mā", "ma", "yào", "wǒ", "men", "bǎ", "wǎn", "lǐ", "de", "mǐ", "fàn", "dōu", "chī", "wán", "", "bú", "yào"],
+                post_cn: ["粮", "食", "。"],
+                post_py: ["liáng", "shi", ""],
+                en: "Mom wants us to finish all the rice in our bowls, don't waste food.",
+                answer: "糟蹋"
+            },
+            {
+                id: 2,
+                pre_cn: ["狮", "子"],
+                pre_py: ["shī", "zi"],
+                post_cn: ["着", "不", "远", "处", "的", "斑", "马", "，", "等", "待", "捕", "捉", "猎", "物", "的", "最", "佳", "时", "机", "。"],
+                post_py: ["zhe", "bù", "yuǎn", "chù", "de", "bān", "mǎ", "", "děng", "dài", "bǔ", "zhuō", "liè", "wù", "de", "zuì", "jiā", "shí", "jī", ""],
+                en: "The lion is spying on the zebra not far away, waiting for the best moment to catch its prey.",
+                answer: "窥视"
+            },
+            {
+                id: 3,
+                pre_cn: [],
+                pre_py: [],
+                post_cn: ["季", "节", "开", "始", "后", "，", "很", "多", "人", "进", "山", "打", "猎", "，", "希", "望", "能", "满", "载", "而", "归", "。"],
+                post_py: ["jì", "jié", "kāi", "shǐ", "hòu", "", "hěn", "duō", "rén", "jìn", "shān", "dǎ", "liè", "", "xī", "wàng", "néng", "mǎn", "zài", "ér", "guī", ""],
+                en: "After the hunting season begins, many people go into the mountains to hunt, hoping to return fully loaded.",
+                answer: "狩猎"
+            },
+            {
+                id: 4,
+                pre_cn: ["战", "争", "结", "束", "后", "，", "他", "来", "到", "这", "座", "饱", "经", "战", "火", "的", "城", "市", "，", "发", "现", "这", "里", "已", "经"],
+                pre_py: ["zhàn", "zhēng", "jié", "shù", "hòu", "", "tā", "lái", "dào", "zhè", "zuò", "bǎo", "jīng", "zhàn", "huǒ", "de", "chéng", "shì", "", "fā", "xiàn", "zhè", "lǐ", "yǐ", "jīng"],
+                post_cn: ["了", "。"],
+                post_py: ["le", ""],
+                en: "After the war ended, he came to this city that had suffered from the flames of war, and found that it was already changed beyond recognition.",
+                answer: "面目全非"
+            },
+            {
+                id: 5,
+                pre_cn: ["那", "位", "运", "动", "员", "虽", "然", "受", "了", "伤", "，", "但", "他", "在", "赛", "场", "上", "奋", "力"],
+                pre_py: ["nà", "wèi", "yùn", "dòng", "yuán", "suī", "rán", "shòu", "le", "shāng", "", "dàn", "tā", "zài", "sài", "chǎng", "shàng", "fèn", "lì"],
+                post_cn: ["的", "精", "神", "让", "现", "场", "观", "众", "深", "受", "感", "动", "。"],
+                post_py: ["de", "jīng", "shén", "ràng", "xiàn", "chǎng", "guān", "zhòng", "shēn", "shòu", "gǎn", "dòng", ""],
+                en: "Although that athlete was injured, his spirit of struggling hard on the field deeply moved the audience.",
+                answer: "拼搏"
+            },
+            {
+                id: 6,
+                pre_cn: ["为", "了", "保", "护", "居", "民", "的", "安", "全", "，", "有", "关", "当", "局", "会", "对", "攻", "击", "居", "民", "的", "野", "生", "动", "物", "进", "行", "人", "道"],
+                pre_py: ["wèi", "le", "bǎo", "hù", "jū", "mín", "de", "ān", "quán", "", "yǒu", "guān", "dāng", "jú", "huì", "duì", "gōng", "jī", "jū", "mín", "de", "yě", "shēng", "dòng", "wù", "jìn", "xíng", "rén", "dào"],
+                post_cn: ["。"],
+                post_py: [""],
+                en: "In order to protect the safety of residents, the authorities will humanely destroy wild animals that attack residents.",
+                answer: "毁灭"
+            },
+            {
+                id: 7,
+                pre_cn: ["工", "业", "排", "放", "的", "废", "气", "被", "认", "为", "是", "造", "成", "空", "气", "污", "染", "的"],
+                pre_py: ["gōng", "yè", "pái", "fàng", "de", "fèi", "qì", "bèi", "rèn", "wéi", "shì", "zào", "chéng", "kōng", "qì", "wū", "rǎn", "de"],
+                post_cn: ["，", "对", "环", "境", "和", "人", "类", "健", "康", "造", "成", "了", "巨", "大", "威", "胁", "。"],
+                post_py: ["", "duì", "huán", "jìng", "hé", "rén", "lèi", "jiàn", "kāng", "zào", "chéng", "le", "jù", "dà", "wēi", "xié", ""],
+                en: "Exhaust gas emitted by industry is considered the chief culprit of air pollution, causing a huge threat to the environment and human health.",
+                answer: "罪魁祸首"
+            }
+        ];
+
+        // State Variables
+        let selectedCells = [];
+        let foundWords = [];
+        let questionsCorrect = 0;
+        let startTime = Date.now();
+        let mistakesLog = [];
+
+        // Initialization
+        window.onload = () => {
+            initGrid();
+            initQuestions();
+            initHint();
+        };
+
+        // --- Phase 1: Grid Logic ---
+        function initGrid() {
+            const gridEl = document.getElementById('charGrid');
+            gridLayout.forEach((row, rIdx) => {
+                row.forEach((char, cIdx) => {
+                    const cell = document.createElement('div');
+                    cell.className = 'grid-char flex items-center justify-center w-12 h-12 md:w-16 md:h-16 rounded-lg border-2 border-gray-200 bg-white shadow-sm';
+                    cell.innerText = char;
+                    cell.dataset.char = char;
+                    cell.dataset.r = rIdx;
+                    cell.dataset.c = cIdx;
+                    cell.onclick = () => toggleCell(cell);
+                    gridEl.appendChild(cell);
+                });
+            });
+        }
+
+        function toggleCell(cell) {
+            if (cell.classList.contains('found')) return;
+
+            const idx = selectedCells.indexOf(cell);
+            if (idx > -1) {
+                selectedCells.splice(idx, 1);
+                cell.classList.remove('selected');
+            } else {
+                selectedCells.push(cell);
+                cell.classList.add('selected');
+            }
+            updateSelectionDisplay();
+        }
+
+        function updateSelectionDisplay() {
+            const word = selectedCells.map(c => c.dataset.char).join('');
+            document.getElementById('currentSelection').innerText = word;
+        }
+
+        function clearSelection() {
+            selectedCells.forEach(c => c.classList.remove('selected'));
+            selectedCells = [];
+            updateSelectionDisplay();
+        }
+
+        function checkSelectedWord() {
+            const word = selectedCells.map(c => c.dataset.char).join('');
+            if (!word) return;
+
+            if (targetWords.includes(word) && !foundWords.includes(word)) {
+                // Success
+                foundWords.push(word);
+                selectedCells.forEach(c => {
+                    c.classList.remove('selected');
+                    c.classList.add('found');
+                });
+                
+                // Add to word bank UI
+                const bankEl = document.getElementById('foundWordsList');
+                const badge = document.createElement('span');
+                badge.className = 'bg-indigo-100 text-indigo-800 px-3 py-1 rounded-full font-bold border border-indigo-300 shadow-sm animate-pulse';
+                badge.innerText = word;
+                bankEl.appendChild(badge);
+
+                document.getElementById('foundCount').innerText = `${foundWords.length}/${targetWords.length}`;
+                
+                showFeedback('right', '找对啦！', `成功组词：<b>${word}</b>`);
+                clearSelection();
+
+                if (foundWords.length === targetWords.length) {
+                    unlockPhase2();
+                }
+            } else if (foundWords.includes(word)) {
+                showFeedback('wrong', '哎呀！', `<b>${word}</b> 已经找过啦，找找其他的吧！`);
+                clearSelection();
+            } else {
+                showFeedback('wrong', '不对哦！', `<b>${word}</b> 不是我们要找的词语，再试试看！`);
+                clearSelection();
+            }
+        }
+
+        function unlockPhase2() {
+            document.getElementById('phase1Complete').classList.remove('hidden');
+            const p2 = document.getElementById('phase2');
+            p2.classList.remove('opacity-50', 'pointer-events-none');
+            // Remove disabled from inputs
+            document.querySelectorAll('.blank-input').forEach(input => input.disabled = false);
+        }
+
+
+        // --- Phase 2: Fill Blanks Logic ---
+        function generateRubyHTML(cnArr, pyArr) {
+            let html = '';
+            for (let i = 0; i < cnArr.length; i++) {
+                if (cnArr[i] === '，' || cnArr[i] === '。' || cnArr[i] === '！') {
+                    html += `<span class="text-gray-800">${cnArr[i]}</span>`;
+                } else {
+                    html += `<ruby class="text-gray-800 mr-1">${cnArr[i]}<rt>${pyArr[i]}</rt></ruby>`;
+                }
+            }
+            return html;
+        }
+
+        function initQuestions() {
+            const container = document.getElementById('questionsContainer');
+            sentences.forEach((q, index) => {
+                const qDiv = document.createElement('div');
+                qDiv.className = 'bg-white p-5 md:p-6 rounded-2xl shadow-sm border border-gray-100 flex flex-col md:flex-row gap-4 items-start md:items-center hover:shadow-md transition';
+                
+                const numSpan = document.createElement('span');
+                numSpan.className = 'text-xl font-bold text-indigo-400 min-w-[2rem]';
+                numSpan.innerText = `${q.id}.`;
+
+                const contentDiv = document.createElement('div');
+                contentDiv.className = 'flex-grow text-lg md:text-xl leading-loose';
+                
+                const preHTML = generateRubyHTML(q.pre_cn, q.pre_py);
+                const postHTML = generateRubyHTML(q.post_cn, q.post_py);
+                
+                // Construct clean text for TTS
+                const cleanText = q.pre_cn.join('') + " (填空) " + q.post_cn.join('');
+
+                contentDiv.innerHTML = `
+                    <div class="flex flex-wrap items-end gap-1">
+                        <div>${preHTML}</div>
+                        <input type="text" id="input_${q.id}" class="blank-input mx-2" disabled autocomplete="off" onkeypress="if(event.key === 'Enter') checkAnswer(${q.id})">
+                        <div>${postHTML}</div>
+                    </div>
+                    <div class="en-trans">${q.en}</div>
+                `;
+
+                const btnGroup = document.createElement('div');
+                btnGroup.className = 'flex gap-2 w-full md:w-auto mt-4 md:mt-0 justify-end';
+
+                const readBtn = document.createElement('button');
+                readBtn.className = 'bg-sky-100 hover:bg-sky-200 text-sky-700 w-12 h-12 rounded-full flex items-center justify-center transition shadow';
+                readBtn.innerHTML = '<i class="fas fa-volume-up"></i>';
+                readBtn.title = '朗读 (Read)';
+                readBtn.onclick = () => speakText(cleanText);
+
+                const checkBtn = document.createElement('button');
+                checkBtn.id = `btn_${q.id}`;
+                checkBtn.className = 'bg-indigo-500 hover:bg-indigo-600 text-white px-6 h-12 rounded-full font-bold transition shadow';
+                checkBtn.innerText = '确定';
+                checkBtn.onclick = () => checkAnswer(q.id);
+
+                btnGroup.appendChild(readBtn);
+                btnGroup.appendChild(checkBtn);
+
+                qDiv.appendChild(numSpan);
+                qDiv.appendChild(contentDiv);
+                qDiv.appendChild(btnGroup);
+                container.appendChild(qDiv);
+            });
+        }
+
+        function checkAnswer(id) {
+            const inputEl = document.getElementById(`input_${id}`);
+            const btnEl = document.getElementById(`btn_${id}`);
+            const userVal = inputEl.value.trim();
+            const q = sentences.find(s => s.id === id);
+            const target = q.answer;
+
+            if (!userVal) {
+                showFeedback('wrong', '提示', '请先输入词语再点击确定哦！');
+                return;
+            }
+
+            if (userVal === target) {
+                // Correct
+                inputEl.classList.add('correct');
+                inputEl.disabled = true;
+                btnEl.classList.replace('bg-indigo-500', 'bg-green-500');
+                btnEl.classList.replace('hover:bg-indigo-600', 'hover:bg-green-600');
+                btnEl.innerHTML = '<i class="fas fa-check"></i>';
+                btnEl.disabled = true;
+                
+                questionsCorrect++;
+                document.getElementById('qProgress').innerText = questionsCorrect;
+                showFeedback('right', '答对了，你真棒！🎉', `词语使用完全正确！`);
+
+                if (questionsCorrect === sentences.length) {
+                    document.getElementById('submitBtn').classList.remove('hidden');
+                }
+            } else {
+                // Incorrect analysis
+                inputEl.classList.add('shake');
+                setTimeout(() => inputEl.classList.remove('shake'), 500);
+
+                let mistakeDetails = '';
+                
+                // 1. Check if it's another vocab word used wrongly
+                const dictWord = vocabData.find(v => v.word === userVal);
+                if (dictWord) {
+                    mistakeDetails = `
+                        <p class="mb-2">你填了：<b>${userVal}</b> (${dictWord.py})</p>
+                        <p class="mb-2">意思是：${dictWord.en}</p>
+                        <p class="text-red-500 font-bold">但这道题不该用这个词哦，结合句意再想想！</p>
+                    `;
+                    logMistake(id, userVal, '用词错误');
+                } 
+                // 2. Check for typos (length matches but chars differ)
+                else if (userVal.length === target.length) {
+                    let diffHTML = '';
+                    for (let i=0; i<target.length; i++) {
+                        if (userVal[i] !== target[i]) {
+                            diffHTML += `你把 <b>${target[i]}</b> 写成了 <span class="text-red-500 font-bold">${userVal[i]}</span><br>`;
+                        }
+                    }
+                    mistakeDetails = `
+                        <p class="mb-2 font-bold text-orange-500">发现错别字！</p>
+                        <p class="mb-2">${diffHTML}</p>
+                        <p>请仔细检查拼写再试一次！</p>
+                    `;
+                    logMistake(id, userVal, '错别字');
+                } 
+                // 3. Completely random input
+                else {
+                    mistakeDetails = `
+                        <p>你输入了：<span class="text-red-500">${userVal}</span></p>
+                        <p>这个词不在我们的词库里，或者长度不对哦。<br>请从上方找到的词库中选择填写！</p>
+                    `;
+                    logMistake(id, userVal, '非法输入');
+                }
+
+                showFeedback('wrong', '不对哦！', '', mistakeDetails);
+                inputEl.value = ''; // clear for retry
+                inputEl.focus();
+            }
+        }
+
+        function logMistake(qId, wrongWord, type) {
+            mistakesLog.push({
+                questionId: qId,
+                expected: sentences.find(s=>s.id === qId).answer,
+                userTyped: wrongWord,
+                errorType: type,
+                time: new Date().toLocaleTimeString()
+            });
+        }
+
+        // --- Global Controls & UI ---
+        function togglePinyin() {
+            document.body.classList.toggle('show-pinyin');
+        }
+
+        function toggleTranslate() {
+            document.body.classList.toggle('show-english');
+        }
+
+        function speakText(text) {
+            if ('speechSynthesis' in window) {
+                window.speechSynthesis.cancel(); // Stop current
+                const utterance = new SpeechSynthesisUtterance(text);
+                utterance.lang = 'zh-CN';
+                utterance.rate = 0.85; // slightly slower for students
+                window.speechSynthesis.speak(utterance);
+            } else {
+                alert('您的浏览器不支持语音朗读功能。');
+            }
+        }
+
+        // --- Hint Modal Logic ---
+        function shuffle(array) {
+            let currentIndex = array.length, randomIndex;
+            while (currentIndex != 0) {
+                randomIndex = Math.floor(Math.random() * currentIndex);
+                currentIndex--;
+                [array[currentIndex], array[randomIndex]] = [array[randomIndex], array[currentIndex]];
+            }
+            return array;
+        }
+
+        function initHint() {
+            const container = document.getElementById('hintContent');
+            const shuffledVocab = shuffle([...vocabData]);
+            
+            shuffledVocab.forEach(v => {
+                const card = document.createElement('div');
+                card.className = 'bg-amber-50 rounded-xl p-4 border border-amber-200';
+                card.innerHTML = `
+                    <div class="flex items-end gap-3 mb-2 border-b border-amber-100 pb-2">
+                        <span class="text-2xl font-bold text-amber-900 tracking-widest">${v.word}</span>
+                        <span class="text-amber-600 font-mono">${v.py}</span>
+                    </div>
+                    <p class="text-gray-700 mb-2"><i class="fas fa-language text-amber-400 w-5"></i> <b>En:</b> ${v.en}</p>
+                    <div class="bg-white p-2 rounded text-sm text-gray-600">
+                        <p><b>例句:</b> ${v.ex_cn}</p>
+                        <p class="text-gray-400 text-xs">${v.ex_py}</p>
+                        <p class="italic mt-1">${v.ex_en}</p>
+                    </div>
+                `;
+                container.appendChild(card);
+            });
+            
+            // Populate review modal simultaneously
+            const reviewContainer = document.getElementById('reviewContent');
+            vocabData.forEach(v => {
+                reviewContainer.innerHTML += `
+                    <div class="flex justify-between items-center border-b border-gray-200 py-2 last:border-0">
+                        <div class="w-1/3 text-lg font-bold text-indigo-700">${v.word} <span class="text-xs font-normal text-gray-500 block">${v.py}</span></div>
+                        <div class="w-2/3 text-sm text-gray-600">${v.en}</div>
+                    </div>
+                `;
+            });
+        }
+
+        function openHint() {
+            document.getElementById('hintModal').classList.remove('hidden');
+        }
+
+        function closeHint() {
+            document.getElementById('hintModal').classList.add('hidden');
+        }
+
+        // --- Feedback Modal ---
+        function showFeedback(type, title, msg, detailsHTML = '') {
+            const modal = document.getElementById('feedbackModal');
+            const box = document.getElementById('feedbackBox');
+            const icon = document.getElementById('feedbackIcon');
+            const titleEl = document.getElementById('feedbackTitle');
+            const msgEl = document.getElementById('feedbackMessage');
+            const detailsEl = document.getElementById('feedbackDetails');
+
+            modal.classList.remove('hidden');
+            
+            if (type === 'right') {
+                icon.innerHTML = '🌟';
+                titleEl.className = 'text-2xl font-bold mb-2 text-green-500';
+                titleEl.innerText = title;
+                msgEl.innerHTML = msg;
+                detailsEl.classList.add('hidden');
+            } else {
+                icon.innerHTML = '🤔';
+                titleEl.className = 'text-2xl font-bold mb-2 text-red-500';
+                titleEl.innerText = title;
+                msgEl.innerHTML = msg;
+                if (detailsHTML) {
+                    detailsEl.innerHTML = detailsHTML;
+                    detailsEl.classList.remove('hidden');
+                } else {
+                    detailsEl.classList.add('hidden');
+                }
+            }
+        }
+
+        function closeFeedback() {
+            document.getElementById('feedbackModal').classList.add('hidden');
+        }
+
+        // --- Completion & Report ---
+        function finishExercise() {
+            const timeDiff = Math.floor((Date.now() - startTime) / 1000);
+            const mins = Math.floor(timeDiff / 60);
+            const secs = timeDiff % 60;
+            const timeStr = mins > 0 ? `${mins}分 ${secs}秒` : `${secs}秒`;
+
+            document.getElementById('finalScore').innerText = questionsCorrect;
+            document.getElementById('finalTime').innerText = timeStr;
+            document.getElementById('reportModal').classList.remove('hidden');
+        }
+
+        function downloadReport() {
+            const timeDiff = Math.floor((Date.now() - startTime) / 1000);
+            const score = questionsCorrect;
+            
+            // Prepare CSV content (with UTF-8 BOM for Excel)
+            const bom = "\uFEFF";
+            let csvContent = "学习报告 - 寻词搭配\n\n";
+            csvContent += `总得分,${score}/7\n`;
+            csvContent += `总用时,${timeDiff}秒\n\n`;
+            
+            csvContent += "=== 错误分析记录 ===\n";
+            if (mistakesLog.length === 0) {
+                csvContent += "太棒了，没有犯任何错误！\n";
+            } else {
+                csvContent += "题号,正确答案,你的输入,错误类型,发生时间\n";
+                mistakesLog.forEach(log => {
+                    csvContent += `${log.questionId},${log.expected},${log.userTyped},${log.errorType},${log.time}\n`;
+                });
+            }
+
+            const blob = new Blob([bom + csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement("a");
+            link.setAttribute("href", url);
+            link.setAttribute("download", "寻词搭配_学习报告.csv");
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+    </script>
+</body>
+</html>
